@@ -568,6 +568,16 @@ class MainWindow(QMainWindow):
         if path:
             self.capture_path_edit.setText(path)
 
+
+    def set_analysis_controls_enabled(self, enabled):
+        """Enable or disable radio configuration controls."""
+        self.source_combo.setEnabled(enabled)
+        self.region_combo.setEnabled(enabled)
+        self.preset_combo.setEnabled(enabled)
+        self.slot_combo.setEnabled(enabled)
+        self.gain_combo.setEnabled(enabled)
+
+
     def start_sdr(self):
         """Start live reception or analyze a saved IQ capture."""
         if self.worker is not None:
@@ -625,6 +635,8 @@ class MainWindow(QMainWindow):
         self.start_button.setEnabled(False)
         self.stop_button.setEnabled(True)
 
+        self.set_analysis_controls_enabled(False)
+
         self.worker = SDRWorker(
             center_freq=center_freq,
             sample_rate=SAMPLE_RATE_HZ,
@@ -677,6 +689,7 @@ class MainWindow(QMainWindow):
         self.status_label.setText("Preparing file analysis...")
         self.start_button.setEnabled(False)
         self.stop_button.setEnabled(False)
+        self.set_analysis_controls_enabled(False)
         
 
         self.worker = CaptureAnalysisWorker(
@@ -713,6 +726,7 @@ class MainWindow(QMainWindow):
 
         self.start_button.setEnabled(True)
         self.stop_button.setEnabled(False)
+        self.set_analysis_controls_enabled(True)
 
     def on_worker_finished(self):
         finished_worker = self.worker
@@ -721,6 +735,7 @@ class MainWindow(QMainWindow):
 
         self.start_button.setEnabled(True)
         self.stop_button.setEnabled(False)
+        self.set_analysis_controls_enabled(True)
 
         if was_file_analysis:
             self.status_label.setText("File analysis finished")
