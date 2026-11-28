@@ -2,70 +2,115 @@
 
 ## Purpose
 
-A hobby/learning project to decode Meshtastic LoRa packets from RTL-SDR IQ data using Python. The project is developed on Windows, mainly in VS Code. The current approach is Python-based and does not depend on GNU Radio or C++.
+A hobby/learning project for receiving and decoding Meshtastic LoRa packets from RTL-SDR IQ data using Python. The application supports both live RTL-SDR reception and analysis of recorded NumPy IQ captures. Development is on Windows, mainly in VS Code; the current decoder is Python-based and does not depend on GNU Radio or C++.
 
 This file is working context for future development conversations. It is not intended to replace the public README.
 
-## Current environment and radio setup
+## Environment and radio setup
 
-- SDR: RTL-SDR Blog V4
-- Test band/frequency: 433 MHz; a known Meshtastic device has been used around 433.125 MHz
-- Development OS: Windows
-- Python: 3.14 has been used
-- IQ captures and live SDR reception are both part of the workflow
-- LoRa settings depend on the selected Meshtastic modem preset; do not assume one SF/BW combination applies to all presets
+- SDR: RTL-SDR Blog V4.
+- Test band: 433 MHz; the known Meshtastic device has been used around 433.125 MHz.
+- Development OS: Windows.
+- Python: 3.14 has been used.
+- Both live SDR reception and recorded one-dimensional complex `.npy` IQ captures are supported.
+- Region, modem preset, frequency slot, and gain are selected in the GUI. LoRa parameters depend on the selected preset; do not assume one SF/BW combination applies to every preset.
 
-## Current project state
+## Application structure
 
-The codebase has grown beyond the original single-capture experiment and includes separate modules for signal detection, buffering, LoRa synchronization, header/payload decoding, cryptography, protocol parsing, configuration, and stream processing.
+The project has separate modules for radio acquisition, buffering, detection, LoRa PHY processing, packet decoding, configuration, and the Qt GUI.
 
-Important current files include:
+Important modules include:
 
-- `stream_worker.py` — receives/collects IQ samples and coordinates packet detection and decoding
-- `extract_header.py`, `detector.py`, `preamble.py`, `sfd.py`, `header.py` — detection and synchronization/header processing
-- `payload.py`, `phy.py`, `payload_search.py` — payload demodulation/decoding helpers
-- `packet_decoder.py` — dispatches packet decoding, broadcast/channel decryption and PKI processing
-- `crypto.py` — cryptographic helpers
-- `protocol.py` — Meshtastic packet/application parsing
-- `config.py`, `app_settings.py` — configuration
-- `rtl_source_async.py` — RTL-SDR source integration
+- `main_window.py` — PySide6 main window; selects live SDR or recorded-file analysis, displays decoded packets, and manages worker threads.
+- `stream_worker.py` — live RTL-SDR acquisition and streaming packet detection/decoding.
+- `capture_analysis_worker.py` — loads and analyzes recorded complex IQ `.npy` captures in a background QThread.
+- `rtl_source_async.py` — asynchronous RTL-SDR source integration.
+- `stream_buffer.py`, `detector.py`, `energy_detect.py` — buffering and signal/candidate detection.
+- `extract_header.py`, `header.py`, `sfd.py`, `hamming.py` — LoRa synchronization and header processing.
+- `payload.py`, `phy.py`, `payload_search.py`, `resample.py` — payload and PHY decoding helpers.
+- `packet_decoder.py` — packet decoding, channel decryption, PKI processing, and protocol handoff.
+- `crypto.py` — channel and PKI cryptographic helpers.
+- `protocol.py` — Meshtastic packet/application parsing.
+- `config.py` — radio and decoder constants.
+- `app_settings.py` — persistent per-user application settings.
+- `settings_dialog.py` — Channels, PKI, and Integrations settings UI.
+- `telegram_publisher.py` — asynchronous Telegram message publishing.
 
-The exact module boundaries may change as the project evolves. Check the current uploaded files before proposing code changes.
+The exact module boundaries may change. Always inspect the current uploaded/repository files before proposing code changes; older project notes and comments may be stale.
 
-## Known progress
+## Current application features and configuration
 
-- The decoder has detected LoRa/Meshtastic-like bursts and has recovered packet headers in test captures.
+### Main GUI
+
+- Source selection supports live RTL-SDR and recorded IQ file analysis.
+- The GUI exposes Region, Modem preset, Frequency slot, and Gain controls, plus the derived frequency/modem parameters.
+- UI selections and the capture-file path are saved and restored.
+- Decoded packet results are displayed in the packet table.
+- Live reception and saved-file analysis run in background worker threads.
+
+A small UI improvement is currently being worked on: disable Source, Region, Modem preset, Frequency slot, and Gain while recognition/analysis is running. Do not assume this change is already implemented until the current `main_window.py` is checked.
+
+### Persistent settings
+
+- Settings are stored in a per-user `settings.json` under the operating system's application configuration directory, not in the source tree.
+- The settings structure contains UI selections, channel definitions, PKI identity/peers, and integrations.
+- The local settings file contains sensitive values in plain text. Never commit or share it.
+
+### Channels and PKI
+
+- Channels can be configured in the Settings dialog.
+- PKI settings contain the local node ID, local private key, and a dictionary of peer public keys.
+- Peer entries are keyed by node ID and can include `public_key`, `short_name`, and `long_name`. Example shape:
+
+  ```python
+  {
+      "0079C5F1": {
+          "public_key": "<base64 public key>",
+          "short_name": "fsh2",
+          "long_name": "Brofisher2",
+      }
+  }
+  ```
+
+- The multi-peer table in the PKI settings UI has columns for Node ID, Public key, Short name, and Long name.
+- The user has tested saving/loading this peer structure and confirmed that the decoder receives and processes the configured peers. Recheck current code before changing this flow.
+
+### Telegram integration
+
+- Telegram publishing is configured in the Settings dialog under Integrations: enabled flag, bot token, and target chat/channel ID.
+- Telegram credentials are stored in the local per-user settings file; do not hardcode them or commit them.
+- `telegram_publisher.py` uses a bounded queue and a background thread so network requests do not block SDR decoding.
+- The current strict publishing policy accepts PKI results only, because that path checks AES-CCM authentication. Broadcast/channel results are not published because the current path does not provide equivalent authenticated-integrity verification.
+- Telegram publishing has been tested by the user. Do not weaken the publishability checks without first establishing equivalent verification.
+
+## Known decoding progress
+
+- The decoder has detected LoRa/Meshtastic-like bursts and recovered packet headers in test captures.
 - A PKI decoding path has recovered a packet candidate whose AES-CCM authentication succeeded and whose plaintext could be parsed as a Meshtastic text message.
-- `packet_decoder.py` supports broadcast/channel processing and a PKI path. Broadcast results can include successful decryption, unknown channel, or decryption failure; private packets not addressed to this decoder may be returned as `foreign`.
-- The current application emits decoded result dictionaries to the UI/table through `stream_worker.py`.
-- Packet detection and decoding are still experimental. A parsed header or a dictionary result alone does not prove that the entire radio packet is correct.
+- The decoder supports broadcast/channel processing and a PKI path. Broadcast results may include successful decryption, unknown channel, or decryption failure; private packets not addressed to this decoder may be classified as foreign.
+- Decoded result dictionaries are emitted to the GUI/table.
+- Treat packet detection and full PHY decoding as experimental. A parsed header or a result dictionary alone does not prove that the entire radio packet is correct.
 
-## Important limitations and cautions
+## Limitations and cautions
 
-- Treat this as an early, incomplete prototype. Results may be wrong or incomplete with different captures, presets, signal levels, or radio conditions.
-- Do not assume every returned result is verified. Distinguish authenticated/decrypted packets from packets with unknown keys, parse errors, or incomplete decoding.
-- Successful AES-CCM authentication supports the integrity of the authenticated encrypted content, but fields not covered by authentication (for example, some routing/header metadata) must not automatically be treated as cryptographically verified.
-- The payload/PHY CRC and parity validation path has been under development. Check current code and test results before claiming full radio-packet validation.
-- Preset-specific capture windows are a known improvement to make. Different modem presets can require different packet durations; the current fixed window is provisional. A future implementation should select/derive a suitable window from the active preset and ensure enough IQ samples are available.
-- Keep SDR acquisition responsive. Network operations (such as future Telegram publishing) should run separately from the SDR/decoder worker, preferably through a queue.
-
-## Telegram publishing idea
-
-A future feature is to publish selected results to a public Telegram channel. The intended policy is to publish only packets that pass explicit verification criteria. Before implementing it, establish a trustworthy verification status in the decoder and inspect the current `stream_worker.py` integration point. Do not publish every dictionary returned by `decode_packet()`.
-
-Potential implementation: a separate `telegram_publisher.py` module, a queue, and configuration via environment variables. Never hardcode bot tokens or commit them to GitHub.
+- Results may be wrong or incomplete with different captures, presets, signal levels, or radio conditions.
+- Distinguish authenticated/decrypted results from unknown-key results, parse errors, and incomplete decoding.
+- Successful AES-CCM authentication supports the integrity of the authenticated encrypted content. Fields not covered by authentication, such as some routing/header metadata, must not automatically be treated as cryptographically verified.
+- Payload/PHY CRC and parity validation must be checked against the current implementation and test results before claiming full radio-packet validation.
+- Preset-specific capture windows remain an area to review. Different modem presets can require different packet durations; do not assume a fixed window is sufficient for all presets.
+- Keep SDR acquisition responsive. Network operations must remain outside the SDR/decoder worker, preferably behind a queue.
 
 ## Development approach
 
 - Prefer small, focused changes over broad rewrites.
-- Inspect the current version of relevant files before editing; uploaded files may be newer than older project notes.
-- Preserve the existing table/UI output while adding new features.
-- Explain changes step by step and identify exactly which file and location should be changed.
-- Use test captures/regression checks when available.
+- Inspect the current version of relevant files before editing; uploaded files may be newer than repository copies.
+- Preserve existing packet-table output and working decoder paths when adding features.
+- Give step-by-step instructions and identify exact files/locations for manual changes.
+- Use test captures and regression checks when available.
 - Do not describe a feature as reliable or complete until it has been tested.
 
 ## Security and repository hygiene
 
-- Never store private keys, Telegram bot tokens, channel PSKs, or other secrets in this file or in source control.
-- Keep private test captures and identifying packet data out of a public repository unless intentionally reviewed for publication.
-- Use environment variables or a local, ignored configuration file for secrets.
+- Never store private keys, Telegram bot tokens, channel PSKs, or other secrets in this file or source control.
+- Keep local `settings.json`, private test captures, and identifying packet data out of the public repository unless intentionally reviewed for publication.
+- Use environment variables or a local ignored configuration file for secrets.
