@@ -2,5 +2,5 @@ numpy
 scipy
 cryptography
 python-dotenv
-pyrtlsdr
+pyrtlsdr[lib]
 PySide6
