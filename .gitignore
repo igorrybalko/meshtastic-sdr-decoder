@@ -4,6 +4,10 @@ __init__.py
 .env
 .venv/
 venv/
+build/
+dist/
+dist_*/
+build/*.spec
 examples/
 *.npy
 *.zip
