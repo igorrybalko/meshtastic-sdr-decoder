@@ -64,10 +64,10 @@ A small UI improvement is currently being worked on: disable Source, Region, Mod
 
   ```python
   {
-      "0079C5F1": {
+      "0987C5F3": {
           "public_key": "<base64 public key>",
-          "short_name": "fsh2",
-          "long_name": "Brofisher2",
+          "short_name": "name2",
+          "long_name": "SomeName2",
       }
   }
   ```
