@@ -1,5 +1,6 @@
 import numpy as np
-from scipy.signal import resample
+
+from numpy_resampling import resample_fourier
 
 
 def preamble_correlation_score(samples, start, ss, ref, n):
@@ -21,7 +22,7 @@ def preamble_correlation_score(samples, start, ss, ref, n):
         if len(raw) < raw_count:
             return None
 
-        sym = resample(raw, n)
+        sym = resample_fourier(raw, n)
 
         corr = np.vdot(ref, sym)
 
@@ -275,7 +276,7 @@ def find_packet_start(samples, ss, ref, n, burst_start=None, threshold=None):
             if len(raw) < raw_count:
                 break
 
-            sym = resample(raw, n)
+            sym = resample_fourier(raw, n)
 
             mag = np.abs(
                 np.fft.fft(sym * np.conj(ref))
