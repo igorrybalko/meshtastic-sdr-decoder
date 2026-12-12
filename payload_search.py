@@ -1,8 +1,8 @@
 import heapq
 
 import numpy as np
-from scipy.signal import resample
 
+from numpy_resampling import resample_fourier
 from phy import gray_inverse, gray_raw_symbol
 
 TOPK = 16
@@ -51,7 +51,7 @@ def build_spectra(
         raw = samples[st:st + raw_count]
         if len(raw) < raw_count:
             raise ValueError(f"Not enough samples for payload symbol {i}")
-        sym = resample(raw, n_symbols)
+        sym = resample_fourier(raw, n_symbols)
         mag = np.abs(np.fft.fft(sym * np.conj(ref)))
         idx = np.argpartition(mag, -TOPK)[-TOPK:]
         idx = idx[np.argsort(mag[idx])[::-1]]
@@ -91,7 +91,7 @@ def candidate_block(
         raw = samples[st:st + raw_count]
         if len(raw) < raw_count:
             raise ValueError(f"Not enough samples for payload symbol {block * symbol_count + i}")
-        sm = resample(raw, n_symbols)
+        sm = resample_fourier(raw, n_symbols)
         fullmag[i] = np.abs(np.fft.fft(sm * np.conj(ref)))
 
     gs = [np.asarray(gray_raw_symbol(x, n_symbols), dtype=np.int64) for x in idxs]
