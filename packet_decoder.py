@@ -595,6 +595,28 @@ def correct_node_id(value, own_node_id):
     return value
 
 
+def encrypted_private_result(mh, result="foreign", text="[Encrypted]"):
+    return {
+        "result": result,
+        "type": "PRIVATE",
+        "from": mh["from"],
+        "to": mh["to"],
+        "packet_id": mh["packet_id"],
+        "channel": mh["channel_hash"],
+        "text": text,
+        "application": "encrypted",
+        "channel_name": None,
+        "hop_start": mh.get("hop_start"),
+        "hop_limit": mh.get("hop_limit"),
+        "hops": (
+            mh["hop_start"] - mh["hop_limit"]
+            if mh.get("hop_start") is not None
+            and mh.get("hop_limit") is not None
+            else None
+        ),
+    }
+
+
 
 def decode_packet(
     samples,
@@ -643,25 +665,21 @@ def decode_packet(
     ):
         print_encrypted_packet(mh, packet_length)
 
-        return {
-            "result": "foreign",
-            "type": "PRIVATE",
-            "from": mh["from"],
-            "to": mh["to"],
-            "packet_id": mh["packet_id"],
-            "channel": mh["channel_hash"],
-            "text": "[Encrypted]",
-            "application": "encrypted",
-            "channel_name": None,
-            "hop_start": mh.get("hop_start"),
-            "hop_limit": mh.get("hop_limit"),
-            "hops": (
-                mh["hop_start"] - mh["hop_limit"]
-                if mh.get("hop_start") is not None
-                and mh.get("hop_limit") is not None
-                else None
-            ),
-        }
+        return encrypted_private_result(mh)
+
+    peer_node_id = (
+        mh["to"] if mh["from"] == own_node_id else mh["from"]
+    )
+    if priv is None or peer_node_id not in peers:
+        print(
+            "PKI decryption unavailable: private key or peer is not configured; "
+            "showing encrypted packet metadata"
+        )
+        return encrypted_private_result(
+            mh,
+            result="pki_unavailable",
+            text="[Encrypted: PKI key or peer not configured]",
+        )
 
     # PKI: результат успешной расшифровки
     return process_pki(
