@@ -19,15 +19,19 @@ Additional Python dependencies may be required; see the imports in the source fi
 
 ## Build a Windows folder distribution
 
-Build on Windows with a 64-bit Python environment. PyInstaller bundles the
-application and its Python dependencies into a folder; the target computer does
-not need Python installed.
+Build on Windows with a 64-bit Python environment and UPX 5.3.1. PyInstaller
+bundles the application and its Python dependencies into a folder; UPX compresses
+the bundled Windows binaries. The target computer does not need Python or UPX.
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-build.txt
 .\build_windows.cmd
 ```
+
+Extract the official `upx-5.3.1-win64.zip` archive to
+`.tools\upx-5.3.1-win64`, or set `UPX_DIR` to the directory containing
+`upx.exe`, before building.
 
 The application is created under `dist\MeshtasticSDRDecoder`. Distribute the
 entire folder, not only the `.exe`. RTL-SDR hardware also needs a compatible

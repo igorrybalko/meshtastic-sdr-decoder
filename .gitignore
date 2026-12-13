@@ -8,6 +8,7 @@ build/
 dist/
 dist_*/
 build/*.spec
+.tools/
 examples/
 *.npy
 *.zip
